@@ -129,3 +129,8 @@ They see stand-ins for the devices' serial numbers.
 | `SYNAPSE_LINUX_DEBUG_DIR` | write page logs, text and pictures there; a file `<page id>.run.js` in it runs in that page |
 | `SYNAPSE_LINUX_DEVICES` | `simulated` for a simulated mouse and headset, `none` for no devices |
 | `SYNAPSE_LINUX_ELECTRON` | Electron to use |
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). It covers this project only, not the software that
+`synapse-setup` downloads from Razer.
