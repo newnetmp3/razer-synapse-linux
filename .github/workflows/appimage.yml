@@ -1,0 +1,91 @@
+# Builds the AppImage. A published release gets it attached. Started by hand,
+# it builds the chosen branch and attaches that to the release named, if any.
+name: AppImage
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to attach the AppImage to (empty = only build and test)
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  build:
+    # The oldest system available, so that the result also runs on older ones.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The version must be the release's
+        if: env.TAG != ''
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' setup/Cargo.toml)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::The release is $TAG, but setup/Cargo.toml says $version"
+            exit 1
+          fi
+
+      - name: Test
+        run: |
+          cargo test --locked
+          npm --prefix client test
+
+      - name: Build
+        run: packaging/appimage/build.sh
+
+      - name: Try the AppImage
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb fuse3 libgtk-3-0 libnss3 libasound2 libgbm1
+          xvfb-run -a dist/*.AppImage --self-test
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: AppImage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  # Ubuntu lets the AppImage use a sandbox only after --system-setup.
+  newer-ubuntu:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: AppImage
+      - name: Try the AppImage
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq xvfb fuse3 libgtk-3-0t64 libnss3 libasound2t64 libgbm1
+          chmod +x *.AppImage
+          sysctl kernel.apparmor_restrict_unprivileged_userns
+          sudo ./*.AppImage --system-setup
+          xvfb-run -a ./*.AppImage --self-test
+
+  attach:
+    needs: [build, newer-ubuntu]
+    if: github.event_name == 'release' || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: AppImage
+      - name: Attach it to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" *.AppImage --clobber --repo "$GITHUB_REPOSITORY"

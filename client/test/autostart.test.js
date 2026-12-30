@@ -23,6 +23,13 @@ test('starting at login can be turned on and off', () => {
   autostart.set(false);
 });
 
+test('from an AppImage, the entry starts the AppImage', () => {
+  const script = "const a = require('./linux/autostart'); a.set(true); process.stdout.write(require('fs').readFileSync(a.file, 'utf8')); a.set(false);";
+  const env = { ...process.env, SYNAPSE_LINUX_APPIMAGE: '/home/me/My Apps/Razer.AppImage' };
+  const out = require('node:child_process').execFileSync(process.execPath, ['-e', script], { cwd: path.join(__dirname, '..'), env, encoding: 'utf8' });
+  assert.match(out, /^Exec="\/home\/me\/My Apps\/Razer\.AppImage" --url-params=apps=synapse /m);
+});
+
 test('an entry the desktop turned off stays off', () => {
   autostart.set(true);
   fs.appendFileSync(autostart.file, 'Hidden=true\n');

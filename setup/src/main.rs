@@ -10,9 +10,10 @@ use anyhow::{Context, Result, bail};
 use md5::{Digest, Md5};
 use serde_json::{Value, json};
 use std::fs::{self, File};
-use std::io::Read;
+use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::time::Duration;
 
 const DISCOVERY: &str = "https://discovery3.razerapi.com/api/v1/endpoints";
 const MANIFEST: &str = "https://manifest3.razerapi.com/api/v1/releases";
@@ -133,15 +134,20 @@ fn imported(data: &Path) -> Option<String> {
     v["version"].as_str().map(str::to_owned)
 }
 
+fn agent() -> ureq::Agent {
+    let wait = Some(Duration::from_secs(30));
+    ureq::Agent::config_builder()
+        .https_only(true)
+        .timeout_connect(wait)
+        .timeout_recv_response(wait)
+        .build()
+        .into()
+}
+
 fn get_json(url: &str) -> Result<Value> {
-    let out = Command::new("curl")
-        .args(["-fsS", "--proto", "=https", "--max-time", "30", url])
-        .output()
-        .context("run curl")?;
-    if !out.status.success() {
-        bail!("{url}: {}", String::from_utf8_lossy(&out.stderr).trim());
-    }
-    serde_json::from_slice(&out.stdout).with_context(|| format!("{url} did not answer with JSON"))
+    let mut res = agent().get(url).call().with_context(|| format!("ask {url}"))?;
+    let body = res.body_mut().read_to_vec().with_context(|| format!("read {url}"))?;
+    serde_json::from_slice(&body).with_context(|| format!("{url} did not answer with JSON"))
 }
 
 fn current_package() -> Result<Package> {
@@ -197,15 +203,23 @@ fn download(pkg: &Package) -> Result<PathBuf> {
     }
     println!("==> Downloading {} ({} MB)", pkg.url, pkg.size / 1_000_000);
     let part = file.with_extension("part");
-    let ok = Command::new("curl")
-        .args(["-f", "--proto", "=https", "--progress-bar", "-o"])
-        .arg(&part)
-        .arg(&pkg.url)
-        .status()
-        .context("run curl")?
-        .success();
-    if !ok {
-        bail!("download failed");
+    let mut res = agent().get(&pkg.url).call().context("download failed")?;
+    let mut from = res.body_mut().as_reader();
+    let mut to = File::create(&part)?;
+    let mut buf = vec![0u8; 1 << 16];
+    let (mut done, mut shown) = (0u64, 0);
+    loop {
+        let n = from.read(&mut buf).context("download failed")?;
+        if n == 0 {
+            break;
+        }
+        to.write_all(&buf[..n])?;
+        done += n as u64;
+        let percent = (done * 100).checked_div(pkg.size).unwrap_or(0).min(100);
+        if percent >= shown + 5 {
+            shown = percent;
+            println!("    {percent} %");
+        }
     }
     fs::rename(&part, &file)?;
     Ok(file)

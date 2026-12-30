@@ -1,0 +1,100 @@
+#!/bin/sh
+# Starts Synapse from the AppImage. Inside it, the files lie as they do in the
+# source folder, so the same launcher is used.
+here=$(dirname "$(readlink -f "$0")")
+root=$here/usr/share/razer-synapse-linux
+export SYNAPSE_LINUX_ELECTRON="$here/usr/lib/electron/electron"
+export PATH="$here/usr/bin:$PATH"
+# Our own name for it: APPIMAGE may come from another AppImage that started us.
+export SYNAPSE_LINUX_APPIMAGE="${APPIMAGE:-}"
+# Would have Electron run as plain Node.
+unset ELECTRON_RUN_AS_NODE
+
+data=${XDG_DATA_HOME:-$HOME/.local/share}
+programs=$HOME/.local/bin
+installed=$programs/razer-synapse.AppImage
+
+die() {
+  echo "razer-synapse: $1" >&2
+  # Started from a menu, nobody sees the line above.
+  [ -t 2 ] || notify-send -a "Razer Synapse" "Razer Synapse" "$1" 2>/dev/null
+  exit 1
+}
+
+# Quotes a path for an Exec line, which is unescaped twice.
+quoted() { printf '"%s"' "$(printf %s "$1" | sed 's/["`$\\]/\\&/g; s/\\/\\\\/g; s/%/%%/g')"; }
+
+entry() { # name, argument, comment
+  cat <<EOF
+[Desktop Entry]
+Type=Application
+Name=$1
+Comment=$3
+Exec=$(quoted "$installed")$2
+Icon=razer-synapse-linux
+Terminal=false
+Categories=Settings;HardwareSettings;
+EOF
+}
+
+case "${1:-}" in
+  --help)
+    cat <<'EOF'
+usage: Razer_Synapse-x86_64.AppImage [option]
+
+  (none)          open Synapse; the first start gets it from Razer
+  --chroma        open the Chroma app
+  --install       copy this file to ~/.local/bin and add menu entries
+  --uninstall     remove what --install added; settings are kept
+  --system-setup  give your user access to the devices (asks for a password)
+  --update-client get the current Synapse from Razer
+  --self-test     check that this AppImage can run here
+EOF
+    exit ;;
+  --install)
+    [ -n "$SYNAPSE_LINUX_APPIMAGE" ] || die "--install works only from the AppImage"
+    set -e
+    mkdir -p "$programs" "$data/applications" "$data/icons/hicolor/scalable/apps"
+    if [ "$(readlink -f "$SYNAPSE_LINUX_APPIMAGE")" != "$(readlink -f "$installed")" ]; then
+      # Replaced in one step, since an older one may be running.
+      cp "$SYNAPSE_LINUX_APPIMAGE" "$installed.new"
+      chmod 755 "$installed.new"
+      mv "$installed.new" "$installed"
+    fi
+    cp "$here/razer-synapse-linux.svg" "$data/icons/hicolor/scalable/apps/"
+    entry "Razer Synapse" "" "Set up Razer devices" > "$data/applications/razer-synapse-linux.desktop"
+    entry "Razer Chroma" " --chroma" "Lighting for Razer devices" > "$data/applications/razer-chroma-linux.desktop"
+    echo "Installed $installed and its menu entries."
+    echo "If your devices do not show up, run: $installed --system-setup"
+    exit ;;
+  --uninstall)
+    rm -f "$installed" "$data/applications/razer-synapse-linux.desktop" "$data/applications/razer-chroma-linux.desktop" \
+      "$data/icons/hicolor/scalable/apps/razer-synapse-linux.svg"
+    autostart=${XDG_CONFIG_HOME:-$HOME/.config}/autostart/razer-synapse.desktop
+    if grep -qF "$(quoted "$installed")" "$autostart" 2>/dev/null; then rm -f "$autostart"; fi
+    echo "Removed. Synapse and its settings are still in $data/razer-synapse-linux."
+    exit ;;
+  --system-setup)
+    exec "$root/packaging/appimage/system-setup.sh" ;;
+  --update-client)
+    exec "$root/target/release/synapse-setup" ;;
+esac
+
+# Electron keeps the web pages it shows in a sandbox, which needs user
+# namespaces. Ubuntu allows those only to programs it has a profile for.
+if command -v unshare >/dev/null && ! unshare -Ur true 2>/dev/null; then
+  die "Your system does not let this AppImage sandbox web pages. Run it once in a terminal with --system-setup, then start it again."
+fi
+
+case "${1:-}" in
+  --self-test)
+    exec "$SYNAPSE_LINUX_ELECTRON" "$root/client/appimage/self-test.js" ;;
+  --chroma)
+    shift
+    set -- --url-params=apps=chroma-app "$@" ;;
+esac
+
+if [ ! -f "$data/razer-synapse-linux/app/electron/main.js" ]; then
+  "$SYNAPSE_LINUX_ELECTRON" "$root/client/appimage/first-start.js" "$root/target/release/synapse-setup" || exit 1
+fi
+exec "$root/bin/razer-synapse" "$@"

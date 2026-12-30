@@ -6,7 +6,8 @@ const path = require('path');
 const { configDir } = require('./env');
 
 const file = path.join(configDir, 'autostart', 'razer-synapse.desktop');
-const program = path.resolve(__dirname, '../../bin/razer-synapse');
+// An AppImage's own files are gone once it closes, so the entry names the AppImage.
+const program = process.env.SYNAPSE_LINUX_APPIMAGE || path.resolve(__dirname, '../../bin/razer-synapse');
 
 // Quotes a word for an Exec line, which is unescaped twice.
 const quote = (s) => `"${s.replace(/["`$\\]/g, '\\$&').replace(/\\/g, '\\\\').replace(/%/g, '%%')}"`;

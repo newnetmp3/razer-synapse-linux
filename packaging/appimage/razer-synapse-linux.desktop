@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Razer Synapse
+Comment=Set up Razer devices
+Exec=AppRun
+Icon=razer-synapse-linux
+Terminal=false
+Categories=Settings;HardwareSettings;

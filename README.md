@@ -72,9 +72,37 @@ it off in your desktop's autostart settings and it stays off. A click on the
 tray icon opens the window, and so does starting Synapse again. Once the Chroma
 app has been opened, the same entry starts it as well.
 
-## Try it
+## Install
 
-Needed: Rust, 7-Zip, curl, and Electron 41 or newer (43 is tested).
+Each [release](https://github.com/newnetmp3/razer-synapse-linux/releases) has an
+AppImage for 64-bit Intel and AMD computers. It brings its own Electron and
+7-Zip, so nothing else has to be installed. Make it executable and start it:
+
+    chmod +x Razer_Synapse-*-x86_64.AppImage
+    ./Razer_Synapse-*-x86_64.AppImage
+
+The first start downloads Synapse from Razer and shows how far it is. If your
+devices do not show up, give your user access to them, once:
+
+    ./Razer_Synapse-*-x86_64.AppImage --system-setup
+
+| Option | Effect |
+| --- | --- |
+| `--install` | copy the AppImage to `~/.local/bin` and add Synapse and Chroma to the menu |
+| `--uninstall` | remove those again; settings are kept |
+| `--chroma` | open the Chroma app |
+| `--system-setup` | install the udev rules, as root |
+| `--update-client` | get the current Synapse from Razer |
+| `--self-test` | check that the AppImage can run on this system |
+
+Ubuntu 24.04 and later let only programs they know use the sandbox that Electron
+shows web pages in. There `--system-setup` also installs an AppArmor profile for
+the AppImage. The profile goes by the file's path, so use `--install` first and
+then run `~/.local/bin/razer-synapse.AppImage --system-setup`.
+
+## Run it from source
+
+Needed: Rust, 7-Zip, and Electron 41 or newer (43 is tested).
 
     cargo build --release
     target/release/synapse-setup
@@ -123,6 +151,11 @@ They see stand-ins for the devices' serial numbers.
 
     cargo test
     npm --prefix client test
+    packaging/appimage/build.sh
+
+The last one builds the AppImage into `dist/`. GitHub does the same for every
+published release and attaches it; the release's tag must be `v` and the version
+in `setup/Cargo.toml`.
 
 | Variable | Effect |
 | --- | --- |
