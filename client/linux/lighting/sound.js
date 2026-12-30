@@ -1,11 +1,11 @@
 'use strict';
 
-// How loud the computer's sound output is, for the Audio Meter effect. It
-// listens to the output only, never to a microphone, keeps nothing but the
-// current level, and runs only while watched.
-const { spawn } = require('child_process');
+// Listens to the computer's sound output for the Audio Meter effect and the
+// Visualizer: to the output only, never to a microphone. Nothing is kept but
+// the current level, and it runs only while something uses it.
+const { execFileSync, spawn } = require('child_process');
 
-const ARGS = ['--device=@DEFAULT_MONITOR@', '--format=s16le', '--rate=8000', '--channels=1', '--latency-msec=30', '--raw'];
+const DEFAULT = '@DEFAULT_MONITOR@';
 
 // 0..1 from quiet (-50 dB) to full scale.
 function loudness(chunk) {
@@ -17,28 +17,61 @@ function loudness(chunk) {
   return Math.min(1, Math.max(0, 1 + db / 50));
 }
 
+const recording = new Set();
+
+// Calls onData with 16 bit mono samples until the function it returns is
+// called; onEnd when it stops by itself.
+function record({ device = DEFAULT, rate, onData, onEnd = () => {} }) {
+  const child = spawn('parec', [`--device=${device}`, '--format=s16le', `--rate=${rate}`, '--channels=1', '--latency-msec=30', '--raw'], { stdio: ['ignore', 'pipe', 'ignore'] });
+  const stop = () => {
+    recording.delete(stop);
+    child.kill();
+  };
+  const ended = (e) => {
+    if (!recording.delete(stop)) return;
+    if (e instanceof Error) console.log(`[synapse-linux] Effects that follow sound need "parec" (PulseAudio or PipeWire): ${e.message}`);
+    onEnd();
+  };
+  recording.add(stop);
+  child.on('error', ended);
+  child.on('exit', ended);
+  child.stdout.on('data', (d) => recording.has(stop) && onData(d));
+  return stop;
+}
+
+// The outputs that can be listened to; the first is whichever is in use.
+function outputs() {
+  const list = [{ name: 'Default output', device: DEFAULT }];
+  try {
+    const sinks = JSON.parse(execFileSync('pactl', ['-f', 'json', 'list', 'sinks'], { encoding: 'utf8', timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C.UTF-8' } }));
+    for (const s of sinks) {
+      const device = s.monitor_source || `${s.name}.monitor`;
+      if (/^[\w.:@-]+$/.test(device)) list.push({ name: String(s.description || s.name), device });
+    }
+  } catch {
+    // Without pactl there is just the default.
+  }
+  return list;
+}
+
 let level = 0;
-let child = null;
+let stopLevel = null;
 
 function watch() {
-  if (child) return;
-  child = spawn('parec', ARGS, { stdio: ['ignore', 'pipe', 'ignore'] });
-  const mine = child;
-  mine.on('error', (e) => {
-    level = 0;
-    console.log(`[synapse-linux] Audio Meter needs "parec" (PulseAudio or PipeWire): ${e.message}`);
-  });
-  mine.stdout.on('data', (d) => {
-    if (child === mine) level = loudness(d);
+  if (stopLevel) return;
+  stopLevel = record({
+    rate: 8000,
+    onData: (d) => (level = loudness(d)),
+    onEnd: () => (level = 0),
   });
 }
 
 function stop() {
-  if (child) child.kill();
-  child = null;
+  if (stopLevel) stopLevel();
+  stopLevel = null;
   level = 0;
 }
 
-process.on('exit', stop);
+process.on('exit', () => [...recording].forEach((end) => end()));
 
-module.exports = { watch, stop, level: () => level, loudness };
+module.exports = { watch, stop, level: () => level, loudness, record, outputs };

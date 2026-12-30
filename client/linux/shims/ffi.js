@@ -12,6 +12,9 @@ const LIBRARIES = {
   'mapping_engine.dll': () => require('../native/mapping'),
   'simple_service.dll': () => require('../native/service'),
   'RzLightingEngineApi.dll': () => require('../native/lighting'),
+  'RzChromaSDKProxy.dll': () => require('../native/chroma-proxy'),
+  'chroma_native_sdk.dll': () => require('../native/chroma-sdk'),
+  'audvisNative.dll': () => require('../native/visualizer'),
 };
 
 // Some names carry a version: RzLightingEngineApi_v4.0.55.0.dll.

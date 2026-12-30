@@ -125,7 +125,7 @@ class LightingEngine {
       case ACTION.AI_COLOR:
         return OK;
       case ACTION.FRAMES:
-        return { ...OK, devices: (a.devices || []).map((d) => ({ ...d, frame: this.picture(this.engines.get(d.engine_handle), slot(d.device_handle, d.region || 0)) })).filter((d) => d.frame) };
+        return { ...OK, devices: (a.devices || []).map((d) => ({ ...d, frame: this.preview(this.engines.get(d.engine_handle), slot(d.device_handle, d.region || 0)) })).filter((d) => d.frame) };
     }
     return engine ? this.engineRequest(engine, a, slot(a.device_handle, region), region) : this.unknown(a);
   }
@@ -187,7 +187,7 @@ class LightingEngine {
         return OK;
       }
       case ACTION.FRAME: {
-        const frame = this.picture(engine, key);
+        const frame = this.preview(engine, key);
         return frame ? { ...OK, frame } : FAILED;
       }
     }
@@ -218,6 +218,17 @@ class LightingEngine {
 
   scene(engine) {
     return { rows: engine.rows, cols: engine.cols, cells: engine.cells || [], frameTime: 1000 / engine.fps, sound: this.sound ? this.sound.level() : 0, screen: this.screen };
+  }
+
+  // The picture for Synapse's preview: one number, 0xBBGGRR, for each place of
+  // the grid on which the device is drawn.
+  preview(engine, key) {
+    const frame = this.picture(engine, key);
+    if (!frame) return null;
+    const { rows, cols, leds } = engine.members.get(key).layout;
+    const grid = new Array(rows * cols).fill(0);
+    for (const { row, col, index } of leds) grid[row * cols + col] = frame[index * 3] | (frame[index * 3 + 1] << 8) | (frame[index * 3 + 2] << 16);
+    return grid;
   }
 
   // The device's picture: r, g, b for each of its places, row by row.

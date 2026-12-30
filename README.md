@@ -36,8 +36,7 @@ colour of the part of the screen on its side. That holds for the right ear cup;
 the left one shows the same colours mirrored.
 
 Scroll wheel settings are sent to the mouse but have not been tried out. Not
-working yet: advanced effects (Chroma Studio), macros, calibration, Bluetooth,
-and every device not named here.
+working yet: macros, calibration, Bluetooth, and every device not named here.
 
 The Barracuda X Chroma works through its USB dongle. Synapse shows its battery
 level, and sets sidetone, the equalizer, lighting and the time after which it
@@ -45,12 +44,25 @@ turns itself off (this last one has been tried on a simulated headset only).
 The volume and microphone controls do nothing, and THX is missing. Firmware
 updates are blocked.
 
-The Razer Chroma app runs too, next to Synapse or alone. So far it has been
-tried with the simulated mouse only. Its dashboard and quick effects work.
-Chroma Studio and Connect open, but have not been shown to work. The Visualizer
-does not work: it needs Razer's Windows service. The client crashed once just
-after it was switched on, for a reason not yet known, so leave it off. Games
-cannot control the lighting, and haptics are missing.
+The Razer Chroma app runs too, next to Synapse or alone. Its new parts below
+have been tried with a simulated mouse and headset only.
+
+- **Chroma Studio** puts its effects on the devices, in layers and per light,
+  once you press Save. As on Windows, its settings stay grey until a light is
+  selected. Chroma Generate does nothing yet, and there is no picking of colours
+  or areas from the screen.
+- **Visualizer** follows the sound output. It needs `parec`, and `pactl` to
+  choose an output other than the default. How it divides the sound into bars is
+  our own reading.
+- **Games and programs** that use Razer's Chroma REST interface
+  (`http://localhost:54235/razer/chromasdk`) can set the lights. The first one in
+  the app's list that is switched on and running has them, and Synapse's own
+  effect returns when it ends. Only this computer can connect, and websites are
+  refused. This works while Synapse or Chroma runs. Most Windows games use Razer's
+  `RzChromaSDK64.dll` instead. There is no such file for Wine and Proton yet, so
+  those games cannot set the lights.
+- **Connect** opens, but its list stays empty: other makers' devices are not
+  supported. Haptics are missing.
 
 Synapse and OpenRazer cannot use the mouse at the same time. Synapse shows no
 mouse while OpenRazer runs. To turn OpenRazer off for your user:
@@ -123,12 +135,19 @@ needs a network connection. On the first start Synapse downloads about
 - `client/linux/bootstrap.js` prepares the environment and runs the client's
   own main script. `patches.js` changes its source in memory.
 - `client/linux/shims/` replaces its native Node modules, and
-  `client/linux/native/` four DLLs: `SysUtilsNative`, `mapping_engine`
-  (remapping, macros), `simple_service` (audio) and `RzLightingEngineApi`.
+  `client/linux/native/` seven DLLs: `SysUtilsNative`, `mapping_engine`
+  (remapping, macros), `simple_service` (audio), `RzLightingEngineApi`, and for
+  the Chroma app `RzChromaSDKProxy`, `chroma_native_sdk` and `audvisNative`.
+- `client/linux/chroma/` takes the place of Razer's Chroma service. `rest.js` is
+  the interface for games, `applist.js` the list in Synapse (port 1337),
+  `service.js` decides who has the lights, and `grids.js` fits a picture to a
+  device.
 - `client/linux/lighting/` draws the effects. For Reactive it reads the
   mouse's buttons, for Audio Meter the loudness of the sound output, and for
   Ambient Awareness a coarse copy of the screen, each only while that effect
   runs. None of it is passed on to Razer's pages, only the resulting colours.
+  The Visualizer is different: Razer's page draws it, so while it is on that page
+  gets the height of 256 bars, 25 times a second, but never the sound itself.
 - `client/linux/devices/` is where devices come from. `real.js` finds the
   mouse and talks to it with the small Node addon in `hidraw/`. `policy.js`
   lists the commands that may change it. All others are held back, logged and

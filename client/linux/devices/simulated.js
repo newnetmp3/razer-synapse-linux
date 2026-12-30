@@ -114,6 +114,7 @@ class SimulatedDongle {
   write(r) {
     if (r[7] === 15) {
       this.picture = Buffer.from(r.subarray(15, 33));
+      if (process.env.SYNAPSE_LINUX_DEBUG_DIR) console.log(`[synapse-linux] simulated headset: ${this.picture.toString('hex')}`);
       const res = Buffer.alloc(headset.SIZE); // as the real headset does
       res.set([2, 5, 0x60, 0, 0, 0, 5, 15, 0x80, 0x80, 0, 1, 1, 1]);
       res[62] = headset.checksum(res);

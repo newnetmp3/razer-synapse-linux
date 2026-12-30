@@ -51,6 +51,28 @@ test('a static colour goes out as red, green, blue, and again after a second', (
   assert.deepEqual(s.at(1100), [255, 0, 0, 255, 0, 0]);
 });
 
+test("the preview in Chroma Studio gets one number per light, also pushed", () => {
+  const s = setup();
+  const effect_handle = s.add(6, { Color: 0x112233 });
+  s.ask(35, { effect_handle, mask: [100, 0] }); // only the upper light
+  assert.deepEqual(s.at(40), [0, 0, 0, 0x33, 0x22, 0x11]);
+  assert.deepEqual(s.ask(A.FRAME).frame, [0x112233, 0], 'by place, not by the number of the light');
+  const devices = [{ engine_handle: s.e, device_handle: s.d, region: 0, productId: 153 }, { engine_handle: 99, device_handle: s.d }];
+  assert.deepEqual(s.ask(A.FRAMES, { devices }).devices, [{ ...devices[0], frame: [0x112233, 0] }]);
+
+  const native = require('../linux/native/lighting');
+  assert.ok(JSON.parse(native.GetFeatureSet()).includes('get_current_frame_via_push'));
+  const got = [];
+  native.SetNodeFFIEvent((json) => got.push(...JSON.parse(json)));
+  const ask = (Action, more) => JSON.parse(native.RzLightingApi(JSON.stringify({ Action, ...more })));
+  const { device_handle } = ask(A.CREATE_DEVICE, { config: CONFIG });
+  const { engine_handle } = ask(A.CREATE_ENGINE, { fps: 25 });
+  ask(A.ADD_DEVICE, { engine_handle, device_handle });
+  native.RzLightingApiNoReturn(JSON.stringify({ Action: A.FRAMES, devices: [{ engine_handle, device_handle }] }));
+  assert.deepEqual(got, [{ eventId: 256, devices: [{ engine_handle, device_handle, frame: [0, 0] }] }]);
+  native.SetNodeFFIEvent(null);
+});
+
 test('brightness, lights off and disabling are respected', () => {
   const s = setup();
   s.add(6, { Color: RED });

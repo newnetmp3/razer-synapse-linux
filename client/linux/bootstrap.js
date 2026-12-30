@@ -33,7 +33,8 @@ process.env.USERNAME ??= process.env.USER ?? '';
 app.setName('Razer Synapse');
 app.setAppPath(env.appDir);
 
-require('./windows-only').install();
+const windowsOnly = require('./windows-only');
+windowsOnly.install();
 
 // Without a listener Electron shows a dialog for every uncaught error.
 process.on('uncaughtException', (e) => console.error('[synapse-linux] uncaught:', e));
@@ -87,9 +88,11 @@ fs.writeFileSync(preload, patches.apply(fs.readFileSync(path.join(clientDir, 'pr
 const inClient = (file) => !!file && file.startsWith(clientDir + path.sep);
 
 const load = Module._load;
+let electron;
 Module._load = function (request, parent, isMain) {
   if (parent && inClient(parent.filename)) {
     if (Object.hasOwn(shims, request)) return shims[request]();
+    if (request === 'electron') return (electron ||= windowsOnly.withSizedWindows(load.call(this, request, parent, isMain)));
     if (request === 'child_process' || request === 'node:child_process') return processes;
   }
   return load.call(this, request, parent, isMain);
@@ -111,3 +114,7 @@ if (process.env.SYNAPSE_LINUX_DEBUG_DIR) require('./debug').install(process.env.
 if (!process.argv.some((a) => a.startsWith('--url-params'))) process.argv.push('--url-params=apps=synapse');
 
 require(path.join(clientDir, 'main.js'));
+
+// After the client, which takes such rules off its command line so that nobody
+// can redirect it from outside. These only choose between Razer's own servers.
+require('./servers').install(app);
