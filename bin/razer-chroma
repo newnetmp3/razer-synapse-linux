@@ -1,0 +1,4 @@
+#!/bin/sh
+# Opens the Razer Chroma app. It is part of the same client as Synapse, so if
+# that already runs, it opens the window there.
+exec "$(dirname "$(readlink -f "$0")")/razer-synapse" --url-params=apps=chroma-app "$@"

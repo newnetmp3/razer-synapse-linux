@@ -1,0 +1,6 @@
+# Razer Synapse on Linux: gives the user at the computer access to the
+# supported devices. Must sort before 73-seat-late.rules.
+# Basilisk V3
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0099", TAG+="uaccess"
+# Barracuda X Chroma (its wireless dongle)
+KERNEL=="hidraw*", ATTRS{idVendor}=="1532", ATTRS{idProduct}=="0574", TAG+="uaccess"

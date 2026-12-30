@@ -1,0 +1,131 @@
+# razer-synapse-linux
+
+Runs Razer Synapse 4 on Linux: Razer's own client on Linux Electron, with
+its Windows-only parts replaced. The goal is a full replacement for
+OpenRazer. The approach follows
+[steelseries-gg-linux](https://github.com/TheWoomy27/steelseries-gg-linux).
+
+This is an unofficial project, not affiliated with or endorsed by Razer.
+Nothing of Razer's is in this repository: `synapse-setup` downloads the
+client from Razer and unpacks it on your machine.
+
+## State
+
+Early. The dashboard and the Basilisk V3's page work, as a guest or signed in
+to a Razer account (signing in is untested). On a real Basilisk V3 these work:
+
+- DPI and DPI stages, polling rate
+- lighting brightness and the nine quick effects
+- button assignments: mouse buttons, keys and key combinations, media keys,
+  sensitivity, profiles, Hypershift, disabling, and most Windows shortcuts
+
+The mouse stores button assignments itself, so they also work without Synapse.
+Not all kinds have been tried by hand. Macros, text, launching programs or
+websites, microphone controls and a few shortcuts need a mapping engine, which
+does not exist yet: Synapse shows a notice and the button keeps its function.
+The left button cannot be reassigned.
+
+Synapse draws the effects while it runs. When it closes, the mouse goes back
+to the effect stored in it; if Synapse is killed, the last picture stays until
+the mouse is plugged in again. Speeds and shapes are our own reading of
+Synapse's settings and may differ from Windows. Audio Meter needs `parec`.
+Ambient Awareness reads the screen while it is selected. On Wayland the desktop
+asks which screen to share. If you say no, the lights stay dark until you choose
+the effect again. Each of the six lights on the headset's ring shows the main
+colour of the part of the screen on its side. That holds for the right ear cup;
+the left one shows the same colours mirrored.
+
+Scroll wheel settings are sent to the mouse but have not been tried out. Not
+working yet: advanced effects (Chroma Studio), macros, calibration, Bluetooth,
+and every device not named here.
+
+The Barracuda X Chroma works through its USB dongle. Synapse shows its battery
+level, and sets sidetone, the equalizer, lighting and the time after which it
+turns itself off (this last one has been tried on a simulated headset only).
+The volume and microphone controls do nothing, and THX is missing. Firmware
+updates are blocked.
+
+The Razer Chroma app runs too, next to Synapse or alone. So far it has been
+tried with the simulated mouse only. Its dashboard and quick effects work.
+Chroma Studio and Connect open, but have not been shown to work. The Visualizer
+does not work: it needs Razer's Windows service. The client crashed once just
+after it was switched on, for a reason not yet known, so leave it off. Games
+cannot control the lighting, and haptics are missing.
+
+Synapse and OpenRazer cannot use the mouse at the same time. Synapse shows no
+mouse while OpenRazer runs. To turn OpenRazer off for your user:
+
+    systemctl --user disable --now openrazer-daemon
+    systemctl --user mask openrazer-daemon
+
+`systemctl --user unmask openrazer-daemon` and `enable --now` bring it back.
+
+Your user needs access to the devices' hidraw nodes. This installs udev rules
+that give it to whoever is logged in at the computer. Run it again after an
+update that adds a device:
+
+    sudo packaging/install-rules.sh
+
+Synapse starts at login without a window, through an entry in
+`~/.config/autostart`. Synapse writes that entry itself whenever it runs; turn
+it off in your desktop's autostart settings and it stays off. A click on the
+tray icon opens the window, and so does starting Synapse again. Once the Chroma
+app has been opened, the same entry starts it as well.
+
+## Try it
+
+Needed: Rust, 7-Zip, curl, and Electron 41 or newer (43 is tested).
+
+    cargo build --release
+    target/release/synapse-setup
+    bin/razer-synapse
+
+`bin/razer-chroma` opens the Chroma app. It is part of the same client, so
+nothing more has to be imported; on its first start it downloads about 30 MB.
+
+The interface itself is loaded from `apps.razer.com`, so the first start
+needs a network connection. On the first start Synapse downloads about
+100 MB of its own modules. The dashboard then takes about a minute to appear.
+
+## How it works
+
+- `setup/` asks Razer's public package list for the current version, checks
+  the download against the list's checksum and unpacks the client into
+  `~/.local/share/razer-synapse-linux`.
+- `client/linux/bootstrap.js` prepares the environment and runs the client's
+  own main script. `patches.js` changes its source in memory.
+- `client/linux/shims/` replaces its native Node modules, and
+  `client/linux/native/` four DLLs: `SysUtilsNative`, `mapping_engine`
+  (remapping, macros), `simple_service` (audio) and `RzLightingEngineApi`.
+- `client/linux/lighting/` draws the effects. For Reactive it reads the
+  mouse's buttons, for Audio Meter the loudness of the sound output, and for
+  Ambient Awareness a coarse copy of the screen, each only while that effect
+  runs. None of it is passed on to Razer's pages, only the resulting colours.
+- `client/linux/devices/` is where devices come from. `real.js` finds the
+  mouse and talks to it with the small Node addon in `hidraw/`. `policy.js`
+  lists the commands that may change it. All others are held back, logged and
+  answered as done, among them the software mode that needs a mapping engine.
+  `buttons.js` describes the mouse's buttons. `headset.js` is the Barracuda:
+  its reports, and the questions and settings that may reach it.
+- `client/linux/native/shortcuts.js` gives the mouse the key combinations that
+  Synapse would leave to its mapping engine.
+
+The client and Razer's pages are told they run on Windows, because they know
+nothing else. Synapse's installer page saves its Windows files in the profile,
+but none of them is ever run: drivers and the helpers that the installations of
+Synapse and Chroma insist on are reported as done, and other programs are refused.
+
+Razer's client starts no other programs, its crash reports to Sentry are
+blocked, and no computer name or machine id is given to Razer's pages.
+They see stand-ins for the devices' serial numbers.
+
+## Development
+
+    cargo test
+    npm --prefix client test
+
+| Variable | Effect |
+| --- | --- |
+| `SYNAPSE_LINUX_DEBUG_DIR` | write page logs, text and pictures there; a file `<page id>.run.js` in it runs in that page |
+| `SYNAPSE_LINUX_DEVICES` | `simulated` for a simulated mouse and headset, `none` for no devices |
+| `SYNAPSE_LINUX_ELECTRON` | Electron to use |

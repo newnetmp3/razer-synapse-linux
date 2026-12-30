@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'">
+<title>Ambient Awareness</title>
+<script>
+// Shrinks the shared screen to a few coarse pixels. Only those leave this page.
+let video, pen;
+async function start(width, height) {
+  const stream = await navigator.mediaDevices.getDisplayMedia({ audio: false, video: { width: { max: 640 }, height: { max: 360 }, frameRate: { max: 15 } } });
+  video = Object.assign(document.createElement('video'), { srcObject: stream, muted: true });
+  pen = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true });
+  pen.imageSmoothingQuality = 'high';
+  stream.getVideoTracks()[0].onended = () => (video = null);
+  await video.play();
+}
+// null once sharing has ended.
+function sample() {
+  if (!video) return null;
+  pen.drawImage(video, 0, 0, pen.canvas.width, pen.canvas.height);
+  return [...pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height).data];
+}
+</script>

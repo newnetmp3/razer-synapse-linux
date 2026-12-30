@@ -1,0 +1,10 @@
+[package]
+name = "hidraw"
+version = "0.1.5"
+edition = "2021"
+license = "MIT"
+description = "Node addon for the two hidraw calls Node cannot make itself"
+
+[lib]
+crate-type = ["cdylib"]
+test = false

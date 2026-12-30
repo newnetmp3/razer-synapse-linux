@@ -1,0 +1,14 @@
+#!/bin/sh
+# Starts Razer Synapse 4's client on Linux.
+here=$(dirname "$(readlink -f "$0")")
+electron=${SYNAPSE_LINUX_ELECTRON:-$(command -v electron41 electron43 electron44 electron | head -n1)}
+if [ -z "$electron" ]; then
+  echo "razer-synapse: Electron 41 or newer is needed" >&2
+  exit 1
+fi
+# Asks a Synapse that already runs, perhaps without a window, to open one.
+case " $* " in
+  *" --url-params="*) ;;
+  *) set -- --url-params=apps=synapse "$@" ;;
+esac
+exec "$electron" "$here/../client" "$@"
