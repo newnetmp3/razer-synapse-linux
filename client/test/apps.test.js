@@ -13,7 +13,7 @@ process.env.XDG_DATA_HOME = tmp;
 test.after(() => fs.rmSync(tmp, { recursive: true }));
 
 const env = require('../linux/env');
-const { Apps, resolve, isWindowsDriver } = require('../linux/apps');
+const { Apps, resolve, isWindowsDriver, isSkipped } = require('../linux/apps');
 const { apply } = require('../linux/patches');
 const ffi = require('../linux/shims/ffi');
 
@@ -84,4 +84,10 @@ test('the version answer has the field the installer reads', async () => {
 test('file lookups go through the Windows path search', () => {
   const out = apply('case"fileExists":return m.existsSync(i?.payload?.actionArgs);');
   assert.match(out, /^case"fileExists":return m\.existsSync\(require\(".*apps\.js"\)\.resolve\(i\?\.payload\?\.actionArgs\)\);$/);
+});
+
+test('programs that the installation skips count as installed', () => {
+  for (const name of ['PID0099Drv', 'RzComDriver', 'RazerGameManager', 'Razer Chroma SDK Core', 'Razer Chroma SDK Devices', 'Razer Chroma Broadcast SDK', 'Razer Chroma Stream']) assert.ok(isSkipped(name), name);
+  assert.ok(!isSkipped('RGSUpdater'));
+  assert.ok(!isSkipped('Something else'));
 });

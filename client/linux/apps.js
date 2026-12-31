@@ -87,4 +87,9 @@ const HELPERS = [
 const HELPER = new RegExp(`(^|[\\\\/])(${HELPERS.join('|')})v?[\\d.]+(-win64)?\\.exe$`, 'i');
 const isWindowsHelper = (name) => HELPER.test(String(name));
 
-module.exports = { Apps, resolve, isWindowsDriver, isWindowsHelper };
+// The names under which the pages ask whether those are installed. After a
+// "no", they install everything again each time the app opens.
+const NAMES = ['RzComDriver', 'RazerGameManager', 'Razer Chroma SDK Core', 'Razer Chroma SDK Devices', 'Razer Chroma Broadcast SDK', 'Razer Chroma Stream'];
+const isSkipped = (name) => isWindowsDriver(name) || NAMES.includes(String(name));
+
+module.exports = { Apps, resolve, isWindowsDriver, isWindowsHelper, isSkipped };

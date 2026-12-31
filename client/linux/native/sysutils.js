@@ -6,7 +6,7 @@ const os = require('os');
 const { app, net, screen, nativeTheme } = require('electron');
 const launched = new Set();
 
-const { isWindowsDriver } = require('../apps');
+const { isSkipped } = require('../apps');
 const autostart = require('../autostart');
 
 const rect = (r) => ({ left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height });
@@ -49,9 +49,10 @@ module.exports = {
   GetRazerMonitorList: () => '[]',
   getInstalledApplicationList: () => '[]',
   getApplicationAutoStartApps: () => '[]',
-  // Windows drivers and helper programs. Linux needs no driver from Razer.
-  GetDriverInfo: (name) => JSON.stringify({ name, isInstalled: isWindowsDriver(name), version: '', uninstallPath: '', reason: '' }),
-  GetModuleInfo: (name) => JSON.stringify({ name, isInstalled: false, version: '', reason: '' }),
+  // Windows drivers and helper programs. Linux needs none of them, so
+  // those that the installation skips count as installed.
+  GetDriverInfo: (name) => JSON.stringify({ name, isInstalled: isSkipped(name), version: '', uninstallPath: '', reason: '' }),
+  GetModuleInfo: (name) => JSON.stringify({ name, isInstalled: isSkipped(name), version: '', reason: '' }),
   // Display names, separated by commas. The pages uninstall what is missing.
   GetInstalledRazerAppEngineProduct: () => 'Razer Synapse,Razer Chroma',
   RegisterAppLaunched: (name) => !!launched.add(name),
