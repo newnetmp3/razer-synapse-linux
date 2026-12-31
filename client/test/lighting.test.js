@@ -219,6 +219,52 @@ test('the audio meter follows the sound, which is watched only while it runs', (
   assert.ok(!s.watching);
 });
 
+test('effects span the devices, wherever Chroma Studio puts them on its canvas', () => {
+  const stops = [{ Stop: 0, Color: GREEN }, { Stop: 100, Color: RED }];
+  const both = (effect, param, t, prepare = () => {}) =>
+    [[0, 0], [121, 123]].map(([row, col]) => {
+      const s = setup();
+      s.ask(A.SET_POSITION, { row, col });
+      s.add(effect, param(row, col));
+      s.sound = 1;
+      prepare(s);
+      return s.at(t);
+    });
+  const cases = [
+    both(12, () => ({ ColorStops: stops, BoostLevel: 1, Decay: 1000 }), 40), // audio meter
+    both(2, () => ({ ColorStops: stops, Speed: 25, Width: 100, Angle: 0 }), 700), // wave
+    both(1, () => ({ Mode: 4096, ColorStops: stops, Width: 30, Speed: 25 }), 150, (s) => s.press()), // ripple
+    both(13, (row, col) => ({ Mode: 1024, ColorStops: stops, Speed: 25, CenterRow: row + 0.5, CenterCol: col }), 700), // wheel
+  ];
+  for (const [near, far] of cases) assert.deepEqual(far, near);
+  assert.deepEqual(cases[0][1], [0, 255, 0, 255, 0, 0], 'the first colour below, the last above');
+  assert.ok(cases[2][1].some((v) => v), 'a ripple is there soon after the click');
+});
+
+test('the audio meter uses its whole gradient on each device, by colour where all lights are level', () => {
+  const s = setup();
+  const flat = { MatrixMaxRow: 1, MatrixMaxCol: 2, DeviceMaxRow: 1, DeviceMaxCol: 2, LedMatrix: [0, 1].map((i) => ({ MatrixPos: [0, i], DevicePos: [0, i] })) };
+  const other = s.ask(A.CREATE_DEVICE, { config: flat }).device_handle;
+  s.ask(A.ADD_DEVICE, { device_handle: other });
+  s.ask(A.SET_POSITION, { device_handle: other, row: 8, col: 0 });
+  s.add(12, { ColorStops: [{ Stop: 0, Color: GREEN }, { Stop: 100, Color: RED }], BoostLevel: 1, Decay: 100 });
+  s.sound = 1;
+  s.at(40);
+  assert.deepEqual(s.frames.map((f) => f.frame), [[0, 255, 0, 255, 0, 0], [255, 0, 0, 255, 0, 0]]);
+  s.sound = 0.2;
+  s.at(1000);
+  assert.deepEqual(s.frames.map((f) => f.frame.map(Math.round)), [[0, 255, 0, 0, 0, 0], [51, 204, 0, 51, 204, 0]]);
+});
+
+test('the last colour of the audio meter shows with loud music, not only at full scale', () => {
+  const s = setup(HEADSET);
+  s.add(12, { ColorStops: [{ Stop: 0, Color: GREEN }, { Stop: 100, Color: RED }], BoostLevel: 1, Decay: 100 });
+  s.sound = 0.8;
+  assert.deepEqual(s.at(40).slice(0, 3), [255, 0, 0]);
+  s.sound = 0.3;
+  assert.deepEqual(s.at(1000).slice(0, 3), [0, 0, 0]);
+});
+
 test('every effect survives missing settings', () => {
   for (const effect of [1, 2, 3, 4, 5, 6, 7, 8, 12, 13, 19]) {
     const s = setup();
@@ -239,6 +285,9 @@ test('loudness goes from silence to full scale', () => {
   const loud = Buffer.alloc(64);
   for (let i = 0; i < 64; i += 2) loud.writeInt16LE(i % 4 ? 32767 : -32768, i);
   assert.ok(loudness(loud) > 0.99);
+  const music = Buffer.alloc(64); // -20 dB on average
+  for (let i = 0; i < 64; i += 2) music.writeInt16LE(i % 4 ? 3277 : -3277, i);
+  assert.ok(Math.abs(loudness(music) - 0.75) < 0.01);
 });
 
 test('batches of reports are unpacked, damaged ones refused', () => {

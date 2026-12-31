@@ -7,14 +7,15 @@ const { execFileSync, spawn } = require('child_process');
 
 const DEFAULT = '@DEFAULT_MONITOR@';
 
-// 0..1 from quiet (-50 dB) to full scale.
+// 0..1 from quiet (-50 dB) to loud (-10 dB). These are averages, and even loud
+// music stays about 10 dB below what its peaks reach.
 function loudness(chunk) {
   const n = chunk.length >> 1;
   if (!n) return 0;
   let sum = 0;
   for (let i = 0; i < n; i++) sum += (chunk.readInt16LE(i * 2) / 32768) ** 2;
   const db = 10 * Math.log10(sum / n || 1e-10);
-  return Math.min(1, Math.max(0, 1 + db / 50));
+  return Math.min(1, Math.max(0, (db + 50) / 40));
 }
 
 const recording = new Set();

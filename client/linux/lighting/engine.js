@@ -87,7 +87,7 @@ class LightingEngine {
         return OK;
       case ACTION.CREATE_ENGINE: {
         const fps = Math.min(60, Math.max(1, a.fps || 25));
-        const e = { fps, enabled: false, preview: false, members: new Map(), layers: new Map(), start: this.now(), rows: 0, cols: 0, timer: null };
+        const e = { fps, enabled: false, preview: false, members: new Map(), layers: new Map(), start: this.now(), rows: 0, cols: 0, used: { rows: 0, cols: 0, top: 0, left: 0 }, timer: null };
         this.engines.set(++this.last, e);
         return { ...OK, engine_handle: this.last };
       }
@@ -201,7 +201,8 @@ class LightingEngine {
     return FAILED;
   }
 
-  // The canvas of an engine covers all of its devices.
+  // The canvas of an engine covers all of its devices. Chroma Studio puts them
+  // somewhere on a large one, so effects see only the part that has devices.
   place(engine) {
     const cells = [];
     [engine.rows, engine.cols] = [0, 0];
@@ -210,14 +211,34 @@ class LightingEngine {
       m.sentAt = -Infinity;
       engine.rows = Math.max(engine.rows, Math.ceil(m.row + m.layout.rows));
       engine.cols = Math.max(engine.cols, Math.ceil(m.col + m.layout.cols));
-      m.cells = m.layout.leds.map((l) => ({ row: m.row + l.row, col: m.col + l.col, index: l.index, at: l.row * m.layout.cols + l.col, key: `${key}/${l.index}`, area: AREAS[this.devices.get(m.handle).config.PID]?.[l.index] }));
+      const { rows, cols, leds } = m.layout;
+      const areas = AREAS[this.devices.get(m.handle).config.PID];
+      const [high, low] = [Math.min(...leds.map((l) => l.row)), Math.max(...leds.map((l) => l.row))];
+      m.cells = leds.map((l) => ({
+        row: m.row + l.row,
+        col: m.col + l.col,
+        index: l.index,
+        at: l.row * cols + l.col,
+        key: `${key}/${l.index}`,
+        // On its own device: 0 for the lowest light to 1 for the highest, null
+        // if all are level; and the part of the screen it stands for, which is
+        // wide where it was chosen by hand.
+        height: low > high ? (low - l.row) / (low - high) : null,
+        above: (low - l.row) / (low - high + 1), // the share of a meter below it
+        area: areas?.[l.index] || [l.col / cols, l.row / rows, (l.col + 1) / cols, (l.row + 1) / rows],
+        wide: !!areas?.[l.index],
+      }));
       cells.push(...m.cells);
     }
+    const members = [...engine.members.values()];
+    const [top, left] = [Math.min(...members.map((m) => m.row)), Math.min(...members.map((m) => m.col))];
+    for (const c of cells) [c.row, c.col] = [c.row - top, c.col - left];
+    engine.used = members.length ? { rows: engine.rows - top, cols: engine.cols - left, top, left } : { rows: 0, cols: 0, top: 0, left: 0 };
     engine.cells = cells;
   }
 
   scene(engine) {
-    return { rows: engine.rows, cols: engine.cols, cells: engine.cells || [], frameTime: 1000 / engine.fps, sound: this.sound ? this.sound.level() : 0, screen: this.screen };
+    return { ...engine.used, cells: engine.cells || [], frameTime: 1000 / engine.fps, sound: this.sound ? this.sound.level() : 0, screen: this.screen };
   }
 
   // The picture for Synapse's preview: one number, 0xBBGGRR, for each place of

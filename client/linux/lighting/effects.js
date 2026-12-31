@@ -157,9 +157,10 @@ const EFFECTS = {
     const g = gradient(p.ColorStops);
     const back = p.Mode & MODE.ANTICLOCKWISE ? -1 : 1;
     return {
-      color(cell, now) {
+      color(cell, now, scene) {
         const c = cycle(now, 100000 / positive(p.Speed, 25), 0, p.Cycles);
-        return c && g(mod(around(cell, num(p.CenterRow, 0), num(p.CenterCol, 0)) - back * c.p, 1) * 100);
+        // The centre is given on the whole canvas.
+        return c && g(mod(around(cell, num(p.CenterRow, 0) - scene.top, num(p.CenterCol, 0) - scene.left) - back * c.p, 1) * 100);
       },
     };
   },
@@ -258,14 +259,13 @@ const EFFECTS = {
     const step = positive(p.Rate, 160);
     const heat = new Map();
     return {
-      color(cell, now, scene) {
+      color(cell, now) {
         const n = Math.floor(now / step);
         let h = heat.get(cell.key);
         if (!h) heat.set(cell.key, (h = { n, from: Math.random(), to: Math.random() }));
         if (h.n !== n) Object.assign(h, { n, from: h.to, to: Math.random() });
         const now01 = h.from + (h.to - h.from) * (now / step - n);
-        const height = scene.rows > 1 ? 1 - cell.row / (scene.rows - 1) : 0;
-        return g(Math.min(90, now01 * (45 + 45 * height)));
+        return g(Math.min(90, now01 * (45 + 45 * (cell.height ?? 0))));
       },
     };
   },
@@ -288,8 +288,7 @@ const EFFECTS = {
         const pixels = scene.screen && scene.screen.pixels();
         if (!pixels) return null;
         const { WIDTH, HEIGHT } = scene.screen;
-        const { row, col } = cell;
-        const [l, t, r, b] = cell.area || [col / scene.cols, row / scene.rows, (col + 1) / scene.cols, (row + 1) / scene.rows];
+        const [l, t, r, b] = cell.area;
         const [x0, x1] = share(left, right, l, r, WIDTH);
         const [y0, y1] = share(top, bottom, t, b, HEIGHT);
         const where = `${x0} ${x1} ${y0} ${y1}`;
@@ -297,8 +296,8 @@ const EFFECTS = {
         if (!known || known.pixels !== pixels) {
           const part = [];
           for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) part.push(pixels.slice((y * WIDTH + x) * 4, (y * WIDTH + x) * 4 + 3));
-          // Large areas hold many colours, whose average would be pale.
-          const hue = cell.area ? mainHue(part, known && known.hue) : null;
+          // Wide areas hold many colours, whose average would be pale.
+          const hue = cell.wide ? mainHue(part, known && known.hue) : null;
           known = { pixels, hue, target: blend(part, hue) };
           parts.set(where, known);
         }
@@ -313,7 +312,8 @@ const EFFECTS = {
     };
   },
 
-  // A level meter from the bottom up. scene.sound is 0..1.
+  // A level meter from the bottom up on each device. One whose lights are all
+  // level shows the loudness by colour instead. scene.sound is 0..1.
   [ID.AUDIO]: (p) => {
     const g = gradient(p.ColorStops);
     let level = 0;
@@ -325,9 +325,8 @@ const EFFECTS = {
         before = now;
         level = Math.max(Math.min(1, scene.sound * positive(p.BoostLevel, 1)), fallen, 0);
       },
-      color(cell, _now, scene) {
-        const height = scene.rows > 1 ? 1 - cell.row / (scene.rows - 1) : 0;
-        return level > 0.01 && height <= level ? g(height * 100) : null;
+      color(cell) {
+        return level > 0.01 && level > cell.above ? g((cell.height ?? level) * 100) : null;
       },
     };
   },
