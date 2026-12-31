@@ -1,6 +1,6 @@
 [package]
 name = "hidraw"
-version = "0.1.6"
+version = "0.1.7"
 edition = "2021"
 license = "MIT"
 description = "Node addon for the two hidraw calls Node cannot make itself"
