@@ -92,7 +92,7 @@ let electron;
 Module._load = function (request, parent, isMain) {
   if (parent && inClient(parent.filename)) {
     if (Object.hasOwn(shims, request)) return shims[request]();
-    if (request === 'electron') return (electron ||= windowsOnly.withSizedWindows(load.call(this, request, parent, isMain)));
+    if (request === 'electron') return (electron ||= windowsOnly.asClientSees(load.call(this, request, parent, isMain)));
     if (request === 'child_process' || request === 'node:child_process') return processes;
   }
   return load.call(this, request, parent, isMain);

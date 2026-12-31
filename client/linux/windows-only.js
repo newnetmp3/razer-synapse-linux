@@ -3,6 +3,7 @@
 // Differences between Electron on Windows and here. Methods that exist on
 // Windows only are called without checking, so they are added and do nothing.
 const { app, BaseWindow, BrowserWindow, Tray } = require('electron');
+const { sharp } = require('./tray-icon');
 
 const WINDOW = ['setAppDetails', 'setThumbarButtons', 'setThumbnailClip', 'setThumbnailToolTip', 'setOverlayIcon', 'hookWindowMessage', 'unhookWindowMessage', 'unhookAllWindowMessages', 'setAccentColor'];
 const APP = ['setAppUserModelId', 'setJumpList', 'setUserTasks'];
@@ -32,10 +33,15 @@ function neverEmpty(proto) {
   };
 }
 
-// Electron as the client sees it: its windows are made with a size.
-function withSizedWindows(electron) {
+// Electron as the client sees it: its windows are made with a size, and its
+// tray icon is a sharp one.
+function asClientSees(electron) {
   const sized = (Window) => new Proxy(Window, { construct: (target, [options, ...rest]) => new target(options && pixel(options), ...rest) });
-  const own = { BrowserWindow: sized(electron.BrowserWindow), BaseWindow: sized(electron.BaseWindow) };
+  const own = {
+    BrowserWindow: sized(electron.BrowserWindow),
+    BaseWindow: sized(electron.BaseWindow),
+    Tray: new Proxy(electron.Tray, { construct: (target, [image, ...rest]) => new target(sharp(image, electron), ...rest) }),
+  };
   return new Proxy(electron, { get: (target, name) => (Object.hasOwn(own, name) ? own[name] : target[name]) });
 }
 
@@ -47,4 +53,4 @@ function install() {
   add(app, APP);
 }
 
-module.exports = { install, neverEmpty, withSizedWindows };
+module.exports = { install, neverEmpty, asClientSees };

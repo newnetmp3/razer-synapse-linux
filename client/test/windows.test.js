@@ -30,7 +30,7 @@ Module._load = load;
 
 test('no window is ever without a size', () => {
   windowsOnly.install();
-  const e = windowsOnly.withSizedWindows(electron);
+  const e = windowsOnly.asClientSees(electron);
   assert.equal(e.screen, 'screen');
   assert.deepEqual(e.BrowserWindow.getAllWindows(), ['all']);
   const w = new e.BrowserWindow({ width: 0, height: 0, frame: false });
