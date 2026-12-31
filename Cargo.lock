@@ -177,7 +177,7 @@ dependencies = [
 
 [[package]]
 name = "hidraw"
-version = "0.1.8"
+version = "0.1.9"
 
 [[package]]
 name = "http"
@@ -424,7 +424,7 @@ dependencies = [
 
 [[package]]
 name = "synapse-setup"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "anyhow",
  "md-5",

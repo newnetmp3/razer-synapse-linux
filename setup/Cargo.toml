@@ -1,6 +1,6 @@
 [package]
 name = "synapse-setup"
-version = "0.1.8"
+version = "0.1.9"
 edition = "2024"
 license = "MIT"
 description = "Imports Razer Synapse 4's client from Razer's own packages"
